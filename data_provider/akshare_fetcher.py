@@ -902,7 +902,24 @@ class AkshareFetcher(BaseFetcher):
         keep_cols = ['code'] + STANDARD_COLUMNS
         existing_cols = [col for col in keep_cols if col in df.columns]
         df = df[existing_cols]
-        
+        # --- V1.3 专属策略指标计算开始 ---
+        # 1. 计算均线系统 (包含灵魂长线 MA55)
+        df['MA3'] = df['close'].rolling(window=3).mean()
+        df['MA5'] = df['close'].rolling(window=5).mean()
+        df['MA8'] = df['close'].rolling(window=8).mean()
+        df['MA11'] = df['close'].rolling(window=11).mean()
+        df['MA55'] = df['close'].rolling(window=55).mean()
+
+        # 2. 计算 5 日均量
+        df['Vol_MA5'] = df['volume'].rolling(window=5).mean()
+
+        # 3. 计算 VWAP (成交量加权平均价)
+        if 'amount' in df.columns and 'volume' in df.columns:
+            df['VWAP'] = df['amount'] / (df['volume'] * 100)
+        else:
+            df['Typical_Price'] = (df['high'] + df['low'] + df['close']) / 3
+            df['VWAP'] = (df['Typical_Price'] * df['volume']).cumsum() / df['volume'].cumsum()
+        # --- V1.3 专属策略指标计算结束 ---
         return df
     
     def get_realtime_quote(self, stock_code: str, source: str = "em") -> Optional[UnifiedRealtimeQuote]:
